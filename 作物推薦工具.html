@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧農地作物推薦系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --soil: #2C1810; --earth: #5C3D2E; --clay: #A0522D;
+    --wheat: #D4A853; --cream: #F5EDD6; --leaf: #3D6B35;
+    --sage: #6B8F5E; --mist: #E8F0E3; --ink: #1A1208; --fog: #8C7B6B;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--cream); color:var(--ink); font-family:'Noto Serif TC',serif; min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background: radial-gradient(ellipse at 10% 20%,rgba(61,107,53,.08) 0%,transparent 50%), radial-gradient(ellipse at 90% 80%,rgba(160,82,45,.06) 0%,transparent 50%); pointer-events:none; z-index:0; }
+  .container { max-width:880px; margin:0 auto; padding:48px 24px 80px; position:relative; z-index:1; }
+  header { text-align:center; margin-bottom:48px; }
+  .tag { display:inline-block; font-family:'DM Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--sage); border:1px solid var(--sage); padding:4px 12px; border-radius:2px; margin-bottom:20px; }
+  h1 { font-family:'Instrument Serif',serif; font-size:clamp(30px,5vw,50px); font-weight:400; line-height:1.15; color:var(--soil); margin-bottom:14px; }
+  h1 em { font-style:italic; color:var(--leaf); }
+  .subtitle { font-size:13px; color:var(--fog); font-family:'DM Mono',monospace; letter-spacing:.04em; }
+  .divider { width:60px; height:1px; background:var(--wheat); margin:20px auto 0; }
+  .card { background:white; border:1px solid rgba(92,61,46,.12); border-radius:4px; padding:36px 40px; margin-bottom:24px; box-shadow:0 2px 20px rgba(44,24,16,.06); }
+  .section-label { font-size:12px; font-family:'DM Mono',monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--fog); margin-bottom:24px; display:flex; align-items:center; gap:12px; }
+  .section-label::after { content:''; flex:1; height:1px; background:rgba(92,61,46,.1); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:18px; margin-bottom:28px; }
+  .field { display:flex; flex-direction:column; gap:7px; }
+  label { font-size:12px; font-family:'DM Mono',monospace; color:var(--earth); letter-spacing:.06em; display:flex; justify-content:space-between; }
+  label span { color:var(--fog); font-size:10px; }
+  input[type="number"] { border:1px solid rgba(92,61,46,.2); border-radius:2px; padding:10px 14px; font-family:'DM Mono',monospace; font-size:15px; color:var(--soil); background:var(--cream); transition:border-color .2s,background .2s; -moz-appearance:textfield; width:100%; }
+  input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance:none; }
+  input[type="number"]:focus { outline:none; border-color:var(--leaf); background:white; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:15px 32px; background:var(--soil); color:var(--cream); border:none; border-radius:2px; font-family:'Noto Serif TC',serif; font-size:16px; cursor:pointer; transition:background .2s,transform .1s; letter-spacing:.05em; }
+  .btn:hover { background:var(--earth); }
+  .btn:active { transform:scale(.99); }
+  .presets-title { font-size:12px; font-family:'DM Mono',monospace; color:var(--fog); letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; }
+  .preset-list { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:28px; }
+  .preset-btn { padding:6px 14px; border:1px solid rgba(92,61,46,.2); border-radius:2px; background:white; font-family:'DM Mono',monospace; font-size:11px; color:var(--earth); cursor:pointer; transition:all .2s; }
+  .preset-btn:hover { border-color:var(--leaf); color:var(--leaf); background:var(--mist); }
+  #result { display:none; animation:fadeUp .5s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .result-header { display:flex; align-items:center; gap:16px; margin-bottom:24px; }
+  .result-icon { width:48px; height:48px; background:var(--leaf); border-radius:2px; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
+  .result-label { font-family:'DM Mono',monospace; font-size:11px; color:var(--sage); letter-spacing:.1em; text-transform:uppercase; margin-bottom:4px; }
+  .result-crop { font-family:'Instrument Serif',serif; font-size:34px; color:var(--soil); line-height:1; }
+  .cards-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  @media(max-width:560px){.cards-row{grid-template-columns:1fr}}
+  .info-card { background:white; border:1px solid rgba(92,61,46,.1); border-radius:4px; padding:20px 24px; }
+  .info-card-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--fog); margin-bottom:8px; }
+  .cluster-badge { display:inline-block; background:var(--mist); border:1px solid var(--sage); color:var(--leaf); font-family:'DM Mono',monospace; font-size:12px; padding:3px 10px; border-radius:2px; margin-bottom:6px; }
+  .rotation-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .crop-tag { background:rgba(61,107,53,.08); color:var(--leaf); border:1px solid rgba(61,107,53,.2); font-family:'DM Mono',monospace; font-size:11px; padding:3px 9px; border-radius:2px; }
+  .chart-card { background:white; border:1px solid rgba(92,61,46,.1); border-radius:4px; padding:28px 32px; margin-bottom:16px; }
+  .chart-title { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--fog); margin-bottom:20px; }
+  .chart-wrap { position:relative; height:300px; }
+  .compare-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:4px; }
+  .compare-table th { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--fog); padding:8px 12px; text-align:left; border-bottom:1px solid rgba(92,61,46,.1); }
+  .compare-table td { padding:9px 12px; border-bottom:1px solid rgba(92,61,46,.06); color:var(--soil); }
+  .compare-table tr.highlight { background:rgba(61,107,53,.07); }
+  .compare-table tr.highlight td { color:var(--leaf); font-weight:600; }
+  .compare-table td.num { font-family:'DM Mono',monospace; font-size:12px; }
+  footer { text-align:center; margin-top:64px; font-family:'DM Mono',monospace; font-size:11px; color:var(--fog); letter-spacing:.06em; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="tag">商業分析資料探勘 · 第四組</div>
+    <h1>智慧農地<br><em>作物推薦工具</em></h1>
+    <p class="subtitle">輸入土地環境數據 → 獲得作物推薦與輪作建議</p>
+    <div class="divider"></div>
+  </header>
+
+  <div class="card">
+    <div class="section-label">土地環境數據輸入</div>
+    <div class="presets-title">載入範例情境</div>
+    <div class="preset-list">
+      <button class="preset-btn" onclick="loadPreset(0)">夏季高溫高濕平地</button>
+      <button class="preset-btn" onclick="loadPreset(1)">春季溫暖中等降雨</button>
+      <button class="preset-btn" onclick="loadPreset(2)">冬季低溫乾燥</button>
+      <button class="preset-btn" onclick="loadPreset(3)">秋季涼爽中等濕度</button>
+      <button class="preset-btn" onclick="loadPreset(4)">熱帶高濕酸性土壤</button>
+    </div>
+    <div class="grid">
+      <div class="field"><label>N 氮含量 <span>mg/kg</span></label><input type="number" id="n" placeholder="e.g. 85" step="0.1"></div>
+      <div class="field"><label>P 磷含量 <span>mg/kg</span></label><input type="number" id="p" placeholder="e.g. 60" step="0.1"></div>
+      <div class="field"><label>K 鉀含量 <span>mg/kg</span></label><input type="number" id="k" placeholder="e.g. 45" step="0.1"></div>
+      <div class="field"><label>溫度 <span>°C</span></label><input type="number" id="temp" placeholder="e.g. 32.5" step="0.1"></div>
+      <div class="field"><label>相對濕度 <span>%</span></label><input type="number" id="humidity" placeholder="e.g. 88" step="0.1"></div>
+      <div class="field"><label>pH 值 <span>0–14</span></label><input type="number" id="ph" placeholder="e.g. 6.5" step="0.01"></div>
+      <div class="field"><label>降雨量 <span>mm</span></label><input type="number" id="rainfall" placeholder="e.g. 250" step="0.1"></div>
+    </div>
+    <button class="btn" onclick="analyze()" id="analyze-btn">🌱 分析並取得推薦</button>
+  </div>
+
+  <div id="result">
+    <!-- 推薦作物 -->
+    <div class="card">
+      <div class="result-header">
+        <div class="result-icon">🌾</div>
+        <div>
+          <div class="result-label">推薦種植作物</div>
+          <div class="result-crop" id="crop-name">—</div>
+        </div>
+      </div>
+      <div class="cards-row">
+        <div class="info-card">
+          <div class="info-card-label">所屬群組</div>
+          <div id="cluster-info">—</div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-label">輪作建議作物</div>
+          <div id="rotation-info">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 雷達圖 -->
+    <div class="chart-card">
+      <div class="chart-title">數據視覺化 — 你的土地 vs 推薦作物理想值</div>
+      <div class="chart-wrap"><canvas id="radarChart"></canvas></div>
+    </div>
+
+    <!-- 同群作物比較 -->
+    <div class="chart-card">
+      <div class="chart-title">同群作物環境需求比較</div>
+      <div style="overflow-x:auto">
+        <table class="compare-table" id="compare-table">
+          <thead><tr>
+            <th>作物</th><th>N</th><th>P</th><th>K</th><th>溫度(°C)</th><th>濕度(%)</th><th>pH</th><th>雨量(mm)</th>
+          </tr></thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>農業作物推薦與輪作分析 · 企管系第四組 · 2026</footer>
+</div>
+
+<script>
+const PRESETS = [
+  {n:85,p:60,k:45,temp:32.5,humidity:88,ph:6.5,rainfall:250},
+  {n:40,p:35,k:20,temp:22.0,humidity:65,ph:7.2,rainfall:110},
+  {n:20,p:30,k:15,temp:14.0,humidity:40,ph:7.5,rainfall:45},
+  {n:55,p:50,k:35,temp:25.0,humidity:72,ph:6.8,rainfall:130},
+  {n:15,p:25,k:200,temp:38.0,humidity:95,ph:4.5,rainfall:280},
+];
+
+// Cluster definitions with per-crop average values from dataset
+const CLUSTERS = {
+  0: {
+    name:"Cluster 0 — 高磷鉀豆類型",
+    env:"磷鉀含量高，溫度與雨量中等",
+    rotationList:["chickpea","kidneybeans","lentil","pigeonpeas"],
+    rotation:"chickpea → kidneybeans → lentil（豆科固氮循環）",
+    crops:{
+      chickpea:   {n:40,p:68,k:20,temp:18.9,humidity:16.9,ph:7.3,rainfall:80},
+      kidneybeans:{n:20,p:68,k:20,temp:20.1,humidity:21.6,ph:5.7,rainfall:105},
+      lentil:     {n:20,p:68,k:20,temp:18.7,humidity:65.1,ph:6.9,rainfall:45},
+      pigeonpeas: {n:20,p:68,k:20,temp:27.7,humidity:48.1,ph:5.8,rainfall:149},
+    }
+  },
+  1: {
+    name:"Cluster 1 — 中等需求型",
+    env:"各養分中等，溫度偏低、濕度極低",
+    rotationList:["mungbean","blackgram","mothbeans","lentil"],
+    rotation:"mungbean → blackgram → mothbeans（短期豆類循環）",
+    crops:{
+      mothbeans:  {n:21,p:48,k:20,temp:28.2,humidity:52.8,ph:6.8,rainfall:51},
+      mungbean:   {n:20,p:47,k:20,temp:28.5,humidity:85.5,ph:6.7,rainfall:48},
+      blackgram:  {n:40,p:68,k:20,temp:30.0,humidity:65.1,ph:7.1,rainfall:68},
+      mango:      {n:20,p:27,k:30,temp:31.2,humidity:50.2,ph:5.8,rainfall:95},
+      papaya:     {n:50,p:59,k:50,temp:33.7,humidity:92.3,ph:6.7,rainfall:143},
+      orange:     {n:20,p:16,k:10,temp:22.8,humidity:92.2,ph:7.0,rainfall:111},
+    }
+  },
+  2: {
+    name:"Cluster 2 — 高溫耐旱型",
+    env:"溫度高、雨量低，適合耐旱作物",
+    rotationList:["maize","watermelon","muskmelon","cotton"],
+    rotation:"maize → watermelon → muskmelon（季節性輪替）",
+    crops:{
+      banana:     {n:100,p:82,k:50,temp:27.4,humidity:80.4,ph:5.9,rainfall:104},
+      watermelon: {n:99,p:17,k:50,temp:25.6,humidity:85.0,ph:6.5,rainfall:51},
+      muskmelon:  {n:100,p:18,k:50,temp:28.7,humidity:92.3,ph:6.4,rainfall:25},
+      cotton:     {n:118,p:46,k:20,temp:24.0,humidity:79.8,ph:6.9,rainfall:80},
+      maize:      {n:78,p:48,k:20,temp:22.6,humidity:65.1,ph:6.2,rainfall:85},
+      coffee:     {n:101,p:29,k:30,temp:25.5,humidity:58.9,ph:6.8,rainfall:159},
+    }
+  },
+  3: {
+    name:"Cluster 3 — 高雨量型",
+    env:"降雨量極高、濕度高，氮含量中等",
+    rotationList:["rice","jute","coconut","pomegranate"],
+    rotation:"rice → jute → rice（傳統驗證做法）",
+    crops:{
+      rice:        {n:80,p:48,k:40,temp:23.7,humidity:82.3,ph:6.4,rainfall:236},
+      pomegranate: {n:18,p:18,k:40,temp:21.8,humidity:90.1,ph:6.4,rainfall:108},
+      coconut:     {n:21,p:16,k:30,temp:27.4,humidity:94.8,ph:5.9,rainfall:175},
+      jute:        {n:78,p:46,k:40,temp:25.0,humidity:79.6,ph:6.7,rainfall:175},
+    }
+  },
+  4: {
+    name:"Cluster 4 — 低溫乾燥型",
+    env:"溫度最低、濕度最低，環境條件最特殊",
+    rotationList:["grapes","apple"],
+    rotation:"多年生果樹，行間種植豆科覆蓋作物維持土壤肥力",
+    crops:{
+      grapes:{n:23,p:133,k:200,temp:23.9,humidity:81.9,ph:6.0,rainfall:69},
+      apple: {n:21,p:134,k:200,temp:22.6,humidity:92.3,ph:5.9,rainfall:112},
+    }
+  }
+};
+
+// Normalization ranges for radar chart display (0–100 scale)
+const RANGES = {
+  n:[0,140], p:[0,145], k:[0,205], temp:[10,40], humidity:[10,100], ph:[4,8], rainfall:[20,300]
+};
+const LABELS = ['N 氮','P 磷','K 鉀','溫度','濕度','pH','雨量'];
+const KEYS = ['n','p','k','temp','humidity','ph','rainfall'];
+
+function normalize(val, key) {
+  const [mn, mx] = RANGES[key];
+  return Math.round(((val - mn) / (mx - mn)) * 100);
+}
+
+function predictCrop(n, p, k, temp, humidity, ph, rainfall) {
+  const input = {n,p,k,temp,humidity,ph,rainfall};
+  let bestCluster = 0, bestScore = Infinity;
+
+  Object.entries(CLUSTERS).forEach(([cid, c]) => {
+    const crops = Object.values(c.crops);
+    const centroid = {};
+    KEYS.forEach(key => {
+      centroid[key] = crops.reduce((s,cr) => s + cr[key], 0) / crops.length;
+    });
+    const score = KEYS.reduce((s, key) => {
+      const range = RANGES[key][1] - RANGES[key][0];
+      return s + Math.abs(input[key] - centroid[key]) / range;
+    }, 0);
+    if (score < bestScore) { bestScore = score; bestCluster = parseInt(cid); }
+  });
+
+  const cluster = CLUSTERS[bestCluster];
+  let bestCrop = Object.keys(cluster.crops)[0];
+  let bestCropScore = Infinity;
+  Object.entries(cluster.crops).forEach(([name, vals]) => {
+    const score = KEYS.reduce((s, key) => {
+      const range = RANGES[key][1] - RANGES[key][0];
+      return s + Math.abs(input[key] - vals[key]) / range;
+    }, 0);
+    if (score < bestCropScore) { bestCropScore = score; bestCrop = name; }
+  });
+
+  return { crop: bestCrop, clusterId: bestCluster };
+}
+
+let radarChartInst = null;
+
+function loadPreset(i) {
+  const p = PRESETS[i];
+  document.getElementById('n').value = p.n;
+  document.getElementById('p').value = p.p;
+  document.getElementById('k').value = p.k;
+  document.getElementById('temp').value = p.temp;
+  document.getElementById('humidity').value = p.humidity;
+  document.getElementById('ph').value = p.ph;
+  document.getElementById('rainfall').value = p.rainfall;
+}
+
+function analyze() {
+  const vals = {};
+  for (const f of KEYS) {
+    const v = parseFloat(document.getElementById(f).value);
+    if (isNaN(v)) { alert('請填入所有欄位的數值！'); return; }
+    vals[f] = v;
+  }
+
+  const { crop, clusterId } = predictCrop(vals.n, vals.p, vals.k, vals.temp, vals.humidity, vals.ph, vals.rainfall);
+  const cluster = CLUSTERS[clusterId];
+  const cropVals = cluster.crops[crop];
+
+  // Show result
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({ behavior:'smooth', block:'start' });
+
+  // Crop name
+  document.getElementById('crop-name').textContent = crop;
+
+  // Cluster info
+  document.getElementById('cluster-info').innerHTML =
+    `<div class="cluster-badge">${cluster.name}</div><br>
+     <span style="font-size:12px;color:var(--fog);font-family:'DM Mono',monospace">${cluster.env}</span>`;
+
+  // Rotation
+  document.getElementById('rotation-info').innerHTML =
+    `<div class="rotation-list">${cluster.rotationList.map(c =>
+      `<span class="crop-tag">${c}</span>`).join('')}</div>
+     <div style="margin-top:10px;font-size:12px;color:var(--fog);font-family:'DM Mono',monospace">${cluster.rotation}</div>`;
+
+  // Radar chart
+  const userNorm = KEYS.map(k => normalize(vals[k], k));
+  const cropNorm = KEYS.map(k => normalize(cropVals[k], k));
+
+  if (radarChartInst) radarChartInst.destroy();
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  radarChartInst = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: LABELS,
+      datasets: [
+        {
+          label: '你的土地',
+          data: userNorm,
+          backgroundColor: 'rgba(61,107,53,0.15)',
+          borderColor: '#3D6B35',
+          borderWidth: 2,
+          pointBackgroundColor: '#3D6B35',
+          pointRadius: 4,
+        },
+        {
+          label: `${crop} 理想值`,
+          data: cropNorm,
+          backgroundColor: 'rgba(212,168,83,0.12)',
+          borderColor: '#D4A853',
+          borderWidth: 2,
+          borderDash: [5,4],
+          pointBackgroundColor: '#D4A853',
+          pointRadius: 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { stepSize: 25, font: { family: 'DM Mono', size: 10 }, color: '#8C7B6B' },
+          pointLabels: { font: { family: 'Noto Serif TC', size: 12 }, color: '#2C1810' },
+          grid: { color: 'rgba(92,61,46,0.1)' },
+          angleLines: { color: 'rgba(92,61,46,0.1)' },
+        }
+      },
+      plugins: {
+        legend: {
+          labels: { font: { family: 'DM Mono', size: 12 }, color: '#5C3D2E', boxWidth: 14, padding: 20 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}%（標準化）`
+          }
+        }
+      }
+    }
+  });
+
+  // Compare table
+  const tbody = document.getElementById('compare-body');
+  tbody.innerHTML = '';
+  Object.entries(cluster.crops).forEach(([name, v]) => {
+    const tr = document.createElement('tr');
+    if (name === crop) tr.className = 'highlight';
+    tr.innerHTML = `
+      <td>${name === crop ? '★ ' : ''}${name}</td>
+      <td class="num">${v.n}</td>
+      <td class="num">${v.p}</td>
+      <td class="num">${v.k}</td>
+      <td class="num">${v.temp}</td>
+      <td class="num">${v.humidity}</td>
+      <td class="num">${v.ph}</td>
+      <td class="num">${v.rainfall}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Add user row
+  const userTr = document.createElement('tr');
+  userTr.style.cssText = 'background:rgba(61,107,53,0.04);border-top:2px solid rgba(61,107,53,0.2)';
+  userTr.innerHTML = `
+    <td style="color:var(--leaf);font-family:'DM Mono',monospace;font-size:11px">📍 你的土地</td>
+    <td class="num">${vals.n}</td><td class="num">${vals.p}</td><td class="num">${vals.k}</td>
+    <td class="num">${vals.temp}</td><td class="num">${vals.humidity}</td>
+    <td class="num">${vals.ph}</td><td class="num">${vals.rainfall}</td>`;
+  tbody.appendChild(userTr);
+}
+</script>
+</body>
+</html>
